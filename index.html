@@ -29,6 +29,8 @@ button,input,select{font:inherit;color:inherit}
 .panel h2{font-size:15px;margin:0 0 10px;font-weight:700}
 label.f{display:block;font-size:14px;font-weight:500;margin:10px 0 4px}
 input[type=password],input[type=text],select{width:100%;height:44px;border:1px solid #b9bcc6;border-radius:8px;padding:0 12px;background:#fff;font-size:16px}
+textarea{width:100%;border:1px solid #b9bcc6;border-radius:8px;padding:10px 12px;background:#fff;font:16px/1.5 inherit;resize:vertical}
+textarea:focus{outline:2px solid var(--blue);outline-offset:1px}
 input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 .row{display:flex;gap:8px;align-items:center}
 .row input{flex:1}
@@ -131,12 +133,35 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
     </section>
 
     <section class="panel">
-      <h2>2. 학년과 분야</h2>
+      <h2>2. 기사 준비</h2>
+      <div class="seg" role="group" aria-label="기사 방식" style="margin-bottom:10px">
+        <button type="button" id="mFind" aria-pressed="true">AI가 뉴스 찾기</button>
+        <button type="button" id="mPaste" aria-pressed="false">기사 직접 넣기</button>
+      </div>
+      <label class="f">학년</label>
       <div class="grades" id="grades"></div>
-      <label class="f">분야</label>
-      <div class="cats" id="cats"></div>
-      <label class="f" for="extra">원하는 주제 (선택)</label>
-      <input id="extra" type="text" placeholder="예: 급식, 반려동물, 우주">
+      <div id="findBox">
+        <label class="f" for="srcSel">찾을 곳</label>
+        <select id="srcSel">
+          <option value="all">여러 신문 전체</option>
+          <option value="kids">어린이동아 기사 위주</option>
+        </select>
+        <label class="f">분야</label>
+        <div class="cats" id="cats"></div>
+        <label class="f" for="extra">원하는 주제 (선택)</label>
+        <input id="extra" type="text" placeholder="예: 급식, 반려동물, 우주">
+      </div>
+      <div id="pasteBox" hidden>
+        <label class="f" for="pTitle">기사 제목</label>
+        <input id="pTitle" type="text" placeholder="기사 제목을 붙여 넣으세요">
+        <label class="f" for="pBody">기사 본문</label>
+        <textarea id="pBody" rows="8" placeholder="기사 본문을 그대로 붙여 넣으세요. 문단은 줄바꿈으로 나뉘어요."></textarea>
+        <label class="f" for="pSrc">신문 이름과 날짜</label>
+        <input id="pSrc" type="text" value="어린이동아" placeholder="예: 어린이동아 2026.12.4">
+        <label class="f" for="pUrl">기사 주소 (선택)</label>
+        <input id="pUrl" type="text" placeholder="https://kids.donga.com/…">
+        <p class="hint">붙여 넣은 기사는 고치지 않고 그대로 인쇄돼요. AI는 낱말 풀이와 찬반 예시만 만들어요. 기사 저작권은 신문사에 있으니 수업 안에서만 써 주세요.</p>
+      </div>
       <button class="go" id="go" type="button">기사 뽑기</button>
       <p class="status" id="status" role="status"></p>
     </section>
@@ -211,6 +236,12 @@ $('#customModel').oninput=saveModel;
 function saveModel(){store.set('nd_model',getModel());}
 function getModel(){return modelEl.value==='custom'?($('#customModel').value.trim()||'gemini-2.5-flash'):modelEl.value;}
 
+let mode='find';
+function setMode(m){mode=m;$('#mFind').setAttribute('aria-pressed',m==='find');$('#mPaste').setAttribute('aria-pressed',m==='paste');$('#findBox').hidden=m!=='find';$('#pasteBox').hidden=m!=='paste';$('#go').textContent=m==='find'?'기사 뽑기':'기록지 만들기';status('');}
+$('#mFind').onclick=()=>setMode('find');
+$('#mPaste').onclick=()=>setMode('paste');
+const srcSel=$('#srcSel');srcSel.value=store.get('nd_src')||'all';srcSel.onchange=()=>store.set('nd_src',srcSel.value);
+
 function setVer(t){state.teacher=t;$('#vStudent').setAttribute('aria-pressed',!t);$('#vTeacher').setAttribute('aria-pressed',t);renderWs();}
 $('#vStudent').onclick=()=>setVer(false);
 $('#vTeacher').onclick=()=>setVer(true);
@@ -228,10 +259,11 @@ function renderArticle(){
  $('#articleSheet').innerHTML=`
   <div class="mast"><b>우리 반 주간 뉴스</b><span>${esc(gradeName())} · ${esc(weekLabel())}</span></div><div class="mast2"></div>
   <h2 class="head" contenteditable="true">${esc(d.headline)}</h2>
-  <p class="sub" contenteditable="true">${esc(d.subhead)}</p>
+  ${d.subhead?`<p class="sub" contenteditable="true">${esc(d.subhead)}</p>`:''}
   <div class="body">${(d.paragraphs||[]).map(p=>`<p contenteditable="true">${esc(p)}</p>`).join('')}</div>
   ${(d.vocab||[]).length?`<div class="vocab"><h4>낱말 풀이</h4><ul>${d.vocab.map(v=>`<li contenteditable="true"><b>${esc(v.word)}</b>: ${esc(v.meaning)}</li>`).join('')}</ul></div>`:''}
-  ${(d.sources||[]).length?`<div class="src">참고한 기사: ${d.sources.map(s=>`<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title||s.uri)}</a>`).join(' · ')}<br>이 기사는 여러 보도를 바탕으로 학생 눈높이에 맞게 다시 쓴 글이에요.</div>`:''}`;
+  ${d.verbatim?`<div class="src">출처: ${esc(d.srcName||'')}${d.srcUrl?` · <a href="${esc(d.srcUrl)}" target="_blank" rel="noopener">${esc(d.srcUrl)}</a>`:''}<br>이 기사의 저작권은 해당 신문사에 있으며, 수업 자료로만 사용합니다.</div>`:''}
+  ${!d.verbatim&&(d.sources||[]).length?`<div class="src">참고한 기사: ${d.sources.map(s=>`<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title||s.uri)}</a>`).join(' · ')}<br>이 기사는 여러 보도를 바탕으로 학생 눈높이에 맞게 다시 쓴 글이에요.</div>`:''}`;
 }
 function rows(list,n){
  let h='';for(let i=0;i<n;i++){const it=(list||[])[i]||{};h+=`<tr><th>${i+1}</th><td>${state.teacher&&it.reason?`<span class="tip">${esc(it.reason)}</span>`:''}</td><td>${state.teacher&&it.evidence?`<span class="tip">${esc(it.evidence)}</span>`:''}</td></tr>`;}
@@ -277,7 +309,8 @@ function prompt(){
  const cat=state.cat==='아무거나'?'분야는 자유롭게':`분야: ${state.cat}`;
  const extra=$('#extra').value.trim();
  const today=new Date();const ds=`${today.getFullYear()}년 ${today.getMonth()+1}월 ${today.getDate()}일`;
- return `오늘은 ${ds}입니다. Google 검색으로 최근 2주 안의 한국 뉴스를 찾아, ${g} 학생이 찬반 토론을 할 수 있는 이슈 하나를 골라 주세요.
+ const where=srcSel.value==='kids'?'어린이동아(kids.donga.com) 기사를 우선 검색해 최근 2주 안의 기사':'최근 2주 안의 한국 뉴스';
+ return `오늘은 ${ds}입니다. Google 검색으로 ${where}를 찾아, ${g} 학생이 찬반 토론을 할 수 있는 이슈 하나를 골라 주세요.
 ${cat}${extra?`, 관련 주제: ${extra}`:''}.
 조건:
 - 찬성과 반대가 실제로 나뉘는 이슈일 것. 정당이나 정치인을 편드는 주제, 범죄·폭력·재난 피해 같은 무거운 주제는 피할 것.
@@ -289,6 +322,47 @@ ${cat}${extra?`, 관련 주제: ${extra}`:''}.
 {"headline":"기사 제목","subhead":"한 줄 요약","paragraphs":["문단",...],"vocab":[{"word":"낱말","meaning":"쉬운 뜻"}],"topic":"~해야 한다 꼴의 토론 주제","pro":[{"reason":"찬성 까닭","evidence":"근거"}],"con":[{"reason":"반대 까닭","evidence":"근거"}],"common":"두 쪽이 함께 걱정하는 것","teacher_note":"지도할 때 짚을 점 한두 문장"}
 vocab은 3개, pro와 con은 각각 3개.`;
 }
+function pastePrompt(title,body){
+ const g=gradeName();
+ return `아래는 선생님이 수업용으로 고른 신문 기사입니다. 기사 내용은 고치거나 다시 쓰지 마세요.
+이 기사로 ${g} 학생이 찬반 글쓰기를 하도록 기록지 재료만 만들어 주세요.
+- vocab: 기사 속에서 ${g}에게 어려운 낱말 3개와 쉬운 뜻
+- topic: 기사에서 나올 수 있는 찬반 토론 주제 하나, '~해야 한다' 꼴
+- pro, con: 각각 까닭과 근거 3개. 근거는 기사 내용이나 학생이 겪을 만한 경험으로
+- common: 두 쪽이 함께 걱정하는 것
+- teacher_note: 지도할 때 짚을 점 한두 문장
+반드시 JSON 하나만 출력하세요. 설명이나 코드블록 없이:
+{"vocab":[{"word":"","meaning":""}],"topic":"","pro":[{"reason":"","evidence":""}],"con":[{"reason":"","evidence":""}],"common":"","teacher_note":""}
+
+[기사 제목]
+${title}
+
+[기사 본문]
+${body}`;
+}
+async function callGemini(key,text,search){
+ const body={contents:[{role:'user',parts:[{text}]}],generationConfig:{temperature:search?1:0.7}};
+ if(search)body.tools=[{google_search:{}}];
+ const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+ const j=await res.json().catch(()=>({}));
+ if(!res.ok){
+  const m=j.error?.message||'';
+  if(res.status===400&&/API key/i.test(m))throw new Error('API 키가 올바르지 않아요. 키를 다시 확인해 주세요.');
+  if(res.status===403)throw new Error('이 키로는 사용할 수 없어요. AI Studio에서 키 권한을 확인해 주세요.');
+  if(res.status===404)throw new Error('모델 이름을 찾을 수 없어요. 다른 모델을 골라 주세요.');
+  if(res.status===429)throw new Error('사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하거나 다른 모델을 골라 주세요.');
+  throw new Error('오류가 났어요 ('+res.status+') '+m.slice(0,120));
+ }
+ return j.candidates?.[0];
+}
+async function fromPaste(key){
+ const title=$('#pTitle').value.trim(),body=$('#pBody').value.trim();
+ if(!title||!body)throw new Error('기사 제목과 본문을 붙여 넣어 주세요.');
+ const cand=await callGemini(key,pastePrompt(title,body),false);
+ const text=(cand?.content?.parts||[]).map(p=>p.text||'').join('');
+ let x;try{x=parseJson(text);}catch(e){throw new Error('기록지 재료를 읽지 못했어요. 한 번 더 눌러 주세요.');}
+ return {...x,headline:title,subhead:'',paragraphs:body.split(/\n+/).map(s=>s.trim()).filter(Boolean),verbatim:true,srcName:$('#pSrc').value.trim(),srcUrl:/^https?:\/\//.test($('#pUrl').value.trim())?$('#pUrl').value.trim():''};
+}
 function parseJson(text){
  let t=text.replace(/```json|```/g,'');
  const a=t.indexOf('{'),b=t.lastIndexOf('}');
@@ -298,30 +372,22 @@ function parseJson(text){
 async function generate(){
  const key=keyEl.value.trim();
  if(!key){status('먼저 Gemini API 키를 넣어 주세요.',true);keyEl.focus();return;}
- const btn=$('#go');btn.disabled=true;btn.textContent='최근 뉴스 찾는 중…';
- status('보통 15~40초 걸려요.');
+ const btn=$('#go');btn.disabled=true;
+ const isPaste=mode==='paste';
+ btn.textContent=isPaste?'기록지 만드는 중…':'최근 뉴스 찾는 중…';
+ status(isPaste?'보통 5~15초 걸려요.':'보통 15~40초 걸려요.');
  try{
-  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`,{
-   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-   body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt()}]}],tools:[{google_search:{}}],generationConfig:{temperature:1}})
-  });
-  const j=await res.json().catch(()=>({}));
-  if(!res.ok){
-   const m=j.error?.message||'';
-   if(res.status===400&&/API key/i.test(m))throw new Error('API 키가 올바르지 않아요. 키를 다시 확인해 주세요.');
-   if(res.status===403)throw new Error('이 키로는 사용할 수 없어요. AI Studio에서 키 권한을 확인해 주세요.');
-   if(res.status===404)throw new Error('모델 이름을 찾을 수 없어요. 다른 모델을 골라 주세요.');
-   if(res.status===429)throw new Error('사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하거나 다른 모델을 골라 주세요.');
-   throw new Error('오류가 났어요 ('+res.status+') '+m.slice(0,120));
-  }
-  const cand=j.candidates?.[0];
-  const text=(cand?.content?.parts||[]).map(p=>p.text||'').join('');
   let data;
-  try{data=parseJson(text);}catch(e){throw new Error('기사를 읽지 못했어요. 한 번 더 눌러 주세요.');}
-  const chunks=cand?.groundingMetadata?.groundingChunks||[];
-  const seen=new Set();
-  data.sources=chunks.map(c=>c.web).filter(w=>w&&w.uri&&!seen.has(w.title)&&seen.add(w.title)).slice(0,5).map(w=>({title:w.title,uri:w.uri}));
-  if(!Array.isArray(data.paragraphs)||!data.headline)throw new Error('기사 형식이 맞지 않아요. 한 번 더 눌러 주세요.');
+  if(isPaste){data=await fromPaste(key);}
+  else{
+   const cand=await callGemini(key,prompt(),true);
+   const text=(cand?.content?.parts||[]).map(p=>p.text||'').join('');
+   try{data=parseJson(text);}catch(e){throw new Error('기사를 읽지 못했어요. 한 번 더 눌러 주세요.');}
+   const chunks=cand?.groundingMetadata?.groundingChunks||[];
+   const seen=new Set();
+   data.sources=chunks.map(c=>c.web).filter(w=>w&&w.uri&&!seen.has(w.title)&&seen.add(w.title)).slice(0,5).map(w=>({title:w.title,uri:w.uri}));
+   if(!Array.isArray(data.paragraphs)||!data.headline)throw new Error('기사 형식이 맞지 않아요. 한 번 더 눌러 주세요.');
+  }
   state.data=data;
   $('#sampleNote').textContent='새 기사가 만들어졌어요. 글자를 눌러 고친 뒤 인쇄하세요.';
   render();
@@ -329,7 +395,7 @@ async function generate(){
   $('#articleSheet').scrollIntoView({behavior:'smooth',block:'start'});
  }catch(e){
   status(e.message||'네트워크 오류가 났어요.',true);
- }finally{btn.disabled=false;btn.textContent='다른 기사 뽑기';}
+ }finally{btn.disabled=false;btn.textContent=mode==='paste'?'기록지 다시 만들기':'다른 기사 뽑기';}
 }
 $('#go').onclick=generate;
 
