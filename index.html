@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>뉴스 찬반 글쓰기 생성기</title>
+<meta name="description" content="학년과 분야를 고르면 최근 뉴스로 찬반 글쓰기 활동지를 만들어 바로 인쇄합니다. 각자 Gemini API 키를 넣어 사용합니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, classroom tool
+   IDEA a school newspaper sheet coming off the press, with a control desk beside it
+   PICTURE the printable A4 sheet itself, live, filling the right side
+   COLOUR white desk, ink #15171c, press red #d4231b, pencil blue #1f4fbf for teacher hints
+   TYPE Noto Serif KR 900 for headlines + Noto Sans KR
+   LAYOUT laptop: 340px control column left, paper right; phone: controls, then paper */
+:root{color-scheme:light;--bg:#f4f4f2;--paper:#fff;--ink:#15171c;--mute:#5d6270;--line:#d9dadf;--red:#d4231b;--blue:#1f4fbf;--soft:#fbeceb}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.top{background:var(--ink);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.top h1{font:900 22px/1.2 "Noto Serif KR",serif;margin:0;letter-spacing:-.02em}
+.top p{margin:0;font-size:14px;color:#c9ccd4}
+.wrap{display:grid;grid-template-columns:340px minmax(0,1fr);gap:28px;padding:24px max(4vw,16px) 60px;max-width:1340px;margin:0 auto;align-items:start}
+.desk{position:sticky;top:16px;display:grid;gap:16px;max-height:calc(100vh - 32px);overflow-y:auto}
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px}
+.panel h2{font-size:15px;margin:0 0 10px;font-weight:700}
+label.f{display:block;font-size:14px;font-weight:500;margin:10px 0 4px}
+input[type=password],input[type=text],select{width:100%;height:44px;border:1px solid #b9bcc6;border-radius:8px;padding:0 12px;background:#fff;font-size:16px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.row{display:flex;gap:8px;align-items:center}
+.row input{flex:1}
+.ghost{height:44px;padding:0 12px;border:1px solid #b9bcc6;background:#fff;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ghost:hover{background:#f0f1f4}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px}
+.chk input{width:18px;height:18px}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.hint a{color:var(--blue)}
+.grades,.cats{display:flex;flex-wrap:wrap;gap:6px}
+.pill{height:38px;padding:0 13px;border:1px solid #b9bcc6;border-radius:19px;background:#fff;cursor:pointer;font-size:14px}
+.pill[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.go{width:100%;height:54px;border:0;border-radius:10px;background:var(--red);color:#fff;font-weight:700;font-size:17px;cursor:pointer;margin-top:14px}
+.go:hover{filter:brightness(.94)}
+.go:disabled{background:#a3a6ad;cursor:progress}
+.status{font-size:14px;margin:10px 0 0;min-height:1.4em}
+.status.err{color:var(--red);font-weight:500}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions .print{grid-column:1/-1;height:48px;background:var(--ink);color:#fff;border:0;font-weight:700}
+.actions .print:hover{background:#2c3039}
+.seg{display:flex;border:1px solid #b9bcc6;border-radius:8px;overflow:hidden}
+.seg button{flex:1;height:40px;border:0;background:#fff;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+/* paper */
+.stage{display:grid;gap:24px}
+.note{font-size:13px;color:var(--mute);margin:0}
+.sheet{background:var(--paper);width:100%;max-width:820px;margin:0 auto;padding:clamp(20px,5vw,56px);box-shadow:0 1px 2px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06);border-radius:2px}
+.mast{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;border-bottom:4px solid var(--ink);padding-bottom:8px}
+.mast b{font:900 clamp(22px,4vw,30px)/1 "Noto Serif KR",serif;letter-spacing:-.03em}
+.mast span{font-size:13px;color:var(--mute)}
+.mast2{border-top:1px solid var(--ink);margin-top:3px;margin-bottom:22px}
+.head{font:900 clamp(26px,4.4vw,38px)/1.2 "Noto Serif KR",serif;letter-spacing:-.03em;margin:0 0 8px}
+.sub{font-size:17px;color:#3a3e48;margin:0 0 18px;font-weight:500;border-left:4px solid var(--red);padding-left:12px}
+.body p{margin:0 0 12px;font-size:16.5px;line-height:1.85;text-align:justify;word-break:keep-all}
+[contenteditable]:hover{background:#fffbe6}
+[contenteditable]:focus{outline:1px dashed var(--blue);background:#fffbe6}
+.vocab{border:1.5px solid var(--ink);border-radius:6px;padding:12px 16px;margin-top:18px}
+.vocab h4{margin:0 0 6px;font-size:15px}
+.vocab ul{margin:0;padding-left:18px}
+.vocab li{font-size:15px;margin:2px 0}
+.src{font-size:12.5px;color:var(--mute);margin-top:16px;border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.src a{color:var(--mute)}
+.ws h3{font-size:17px;margin:22px 0 8px;padding:4px 10px;background:var(--ink);color:#fff;display:inline-block;border-radius:3px}
+.ws table{width:100%;border-collapse:collapse;font-size:15px}
+.ws th,.ws td{border:1px solid #8d919b;padding:8px 10px;vertical-align:top;text-align:left}
+.ws th{background:#f1f2f4;font-weight:700;white-space:nowrap}
+.ws td{height:44px}
+.ws .tall td{height:64px}
+.tip{color:var(--blue);font-size:14px;font-style:italic}
+.topicbox{border:2px solid var(--red);background:var(--soft);padding:12px 16px;border-radius:6px;font-weight:700;font-size:18px;margin:6px 0}
+.lines div{border-bottom:1px solid #8d919b;height:34px}
+.starter{font-size:14px;color:var(--mute);margin:10px 0 2px}
+.namebar{display:flex;gap:18px;flex-wrap:wrap;font-size:15px;margin-bottom:6px}
+.namebar span{border-bottom:1px solid var(--ink);min-width:120px;display:inline-block}
+.check td,.check th{text-align:center}
+.check td:first-child{text-align:left}
+.teacher{border:1.5px dashed var(--blue);color:var(--blue);padding:12px 16px;border-radius:6px;margin-top:18px;font-size:15px}
+.overflow{overflow-x:auto}
+.empty{text-align:center;color:var(--mute);padding:80px 20px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.desk{position:static;max-height:none;overflow:visible}}
+@media(max-width:600px){.ws table{font-size:13.5px}.ws th,.ws td{padding:6px}.body p{text-align:left}}
+@page{size:A4;margin:14mm}
+@media print{
+ body{background:#fff}
+ .top,.desk,.note{display:none!important}
+ .wrap{display:block;padding:0;max-width:none}
+ .sheet{box-shadow:none;max-width:none;padding:0;border-radius:0}
+ .sheet+.sheet{break-before:page}
+ [contenteditable]:hover{background:none}
+ .ws h3{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .topicbox,.ws th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ tr,.vocab,.teacher{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>뉴스 찬반 글쓰기 생성기</h1>
+  <p>학년과 분야를 고르면 최근 뉴스로 기사와 찬반 기록지를 만들어 드려요.</p>
+</header>
+
+<main class="wrap">
+  <aside class="desk">
+    <section class="panel">
+      <h2>1. 내 Gemini API 키</h2>
+      <div class="row">
+        <input id="key" type="password" placeholder="AIza로 시작하는 키" autocomplete="off" spellcheck="false">
+        <button class="ghost" id="showKey" type="button">보기</button>
+      </div>
+      <label class="chk"><input id="saveKey" type="checkbox" checked> 이 컴퓨터 브라우저에 저장</label>
+      <label class="f" for="model">모델</label>
+      <select id="model">
+        <option value="gemini-2.5-flash">gemini-2.5-flash (빠름, 추천)</option>
+        <option value="gemini-2.5-pro">gemini-2.5-pro (정확, 느림)</option>
+        <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (가벼움)</option>
+        <option value="custom">직접 입력…</option>
+      </select>
+      <input id="customModel" type="text" placeholder="예: gemini-3-flash" hidden style="margin-top:6px">
+      <p class="hint">키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 무료로 받을 수 있어요. 키는 이 페이지에서 구글로만 직접 보내지고, 다른 곳에 저장되지 않아요.</p>
+    </section>
+
+    <section class="panel">
+      <h2>2. 학년과 분야</h2>
+      <div class="grades" id="grades"></div>
+      <label class="f">분야</label>
+      <div class="cats" id="cats"></div>
+      <label class="f" for="extra">원하는 주제 (선택)</label>
+      <input id="extra" type="text" placeholder="예: 급식, 반려동물, 우주">
+      <button class="go" id="go" type="button">기사 뽑기</button>
+      <p class="status" id="status" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <h2>3. 인쇄</h2>
+      <div class="seg" role="group" aria-label="버전">
+        <button type="button" id="vStudent" aria-pressed="true">학생용 (빈칸)</button>
+        <button type="button" id="vTeacher" aria-pressed="false">교사용 (예시 답)</button>
+      </div>
+      <label class="chk"><input id="withWs" type="checkbox" checked> 기록지 함께 인쇄</label>
+      <div class="actions" style="margin-top:12px">
+        <button class="ghost print" id="print" type="button">인쇄 / PDF 저장</button>
+      </div>
+      <p class="hint">기사 글자를 눌러 바로 고칠 수 있어요. AI가 쓴 기사이니 인쇄 전에 한 번 읽어 확인해 주세요.</p>
+    </section>
+  </aside>
+
+  <div class="stage">
+    <p class="note" id="sampleNote">아래는 예시 기사예요. 키를 넣고 ‘기사 뽑기’를 누르면 새 기사로 바뀌어요.</p>
+    <article class="sheet" id="articleSheet"></article>
+    <article class="sheet" id="wsSheet"></article>
+  </div>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GRADES=[['초3','초등학교 3학년'],['초4','초등학교 4학년'],['초5','초등학교 5학년'],['초6','초등학교 6학년'],['중1','중학교 1학년'],['중2','중학교 2학년'],['중3','중학교 3학년']];
+const CATS=['아무거나','학교생활','환경','과학·기술','사회','경제','건강·생활','문화·스포츠','동물'];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+
+let state={grade:store.get('nd_grade')||'초5',cat:'아무거나',teacher:false,data:null};
+
+/* sample */
+const SAMPLE={
+ headline:'수업 시간에는 스마트폰 “멈춤”… 법으로 정해졌어요',
+ subhead:'올해 3월부터 수업 중 스마트기기 사용이 원칙적으로 금지됐어요. 찬성과 반대 의견이 함께 나와요.',
+ paragraphs:[
+  '올해 3월 1일부터 전국 초·중·고등학교 학생들은 수업 시간에 스마트폰이나 태블릿 같은 스마트기기를 원칙적으로 쓸 수 없게 되었어요. 2025년 8월 국회에서 「초·중등교육법」을 바꾸는 안이 통과되었기 때문이에요.',
+  '하지만 모든 경우에 금지되는 것은 아니에요. 장애가 있는 학생이 보조기기로 쓸 때, 선생님이 수업에 필요하다고 허락할 때, 위급한 상황이 생겼을 때에는 쓸 수 있어요.',
+  '이 법을 찬성하는 사람들은 스마트폰 때문에 학생들이 공부에 집중하지 못하고, 선생님도 수업하기 어렵다고 말해요. 미국과 유럽의 여러 나라도 비슷한 규칙을 만들고 있어요.',
+  '반대하는 사람들도 있어요. 일부 학생들은 규칙은 스스로 정하고 지키는 것이 좋은데, 법으로 막으면 억지로 따르는 느낌이 든다고 말해요. 영국의 한 연구에서는 스마트폰을 금지한 학교와 그렇지 않은 학교 학생들의 성적이나 잠, 운동량이 크게 다르지 않았다는 결과도 나왔어요.',
+  '여러분은 수업 중 스마트폰 사용 금지에 대해 어떻게 생각하나요?'],
+ vocab:[{word:'원칙적으로',meaning:'특별한 경우가 아니면 기본적으로'},{word:'시행',meaning:'법이나 규칙을 실제로 적용하기 시작하는 것'},{word:'교칙',meaning:'학교에서 정한 규칙'}],
+ topic:'수업 시간에는 스마트폰 사용을 법으로 금지해야 한다.',
+ pro:[{reason:'수업에 더 집중할 수 있다.',evidence:'기사: 스마트폰 때문에 공부에 집중하지 못한다는 걱정이 많다.'},{reason:'선생님과 친구들의 수업을 방해하지 않는다.',evidence:'경험: 알림 소리가 울리면 반 전체가 쳐다본다.'},{reason:'다른 나라들도 같은 규칙을 만들고 있다.',evidence:'기사: 미국과 유럽 여러 나라도 비슷한 규칙을 만든다.'}],
+ con:[{reason:'규칙은 학생 스스로 정하고 지키는 것이 좋다.',evidence:'기사: 법으로 막으면 억지로 따르는 느낌이 든다는 학생 의견.'},{reason:'이미 교칙으로 막고 있어 법까지는 필요 없다.',evidence:'기사: 대부분의 학교가 이미 교칙으로 제한하고 있다.'},{reason:'금지해도 효과가 크지 않을 수 있다.',evidence:'기사: 영국 연구에서 성적·잠·운동량 차이가 크지 않았다.'}],
+ common:'두 쪽 모두 학생들이 스마트폰에 너무 빠지는 것을 걱정해요.',
+ teacher_note:'장애 학생 보조기기, 위급 상황 같은 예외 조항을 함께 짚어 주면 찬반 논의가 깊어져요.',
+ sources:[{title:'파이낸셜뉴스 - 내년부터 수업 중 스마트기기 사용 금지',uri:'https://www.fnnews.com/news/202508271426485361'},{title:'경향신문 - 초중등교육법 개정안 국회 통과',uri:'https://www.khan.co.kr/article/202508272058015/'}]
+};
+
+/* controls */
+$('#grades').innerHTML=GRADES.map(([g])=>`<button type="button" class="pill" data-g="${g}" aria-pressed="${g===state.grade}">${g}</button>`).join('');
+$('#cats').innerHTML=CATS.map(c=>`<button type="button" class="pill" data-c="${c}" aria-pressed="${c===state.cat}">${c}</button>`).join('');
+$('#grades').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;state.grade=b.dataset.g;store.set('nd_grade',state.grade);document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b));if(state.data)render();});
+$('#cats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;state.cat=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));});
+
+const keyEl=$('#key');
+keyEl.value=store.get('nd_key')||'';
+$('#saveKey').checked=store.get('nd_save')!=='0';
+$('#showKey').onclick=()=>{const t=keyEl.type==='password';keyEl.type=t?'text':'password';$('#showKey').textContent=t?'숨기기':'보기';};
+$('#saveKey').onchange=()=>{store.set('nd_save',$('#saveKey').checked?'1':'0');if(!$('#saveKey').checked)store.del('nd_key');else store.set('nd_key',keyEl.value.trim());};
+keyEl.addEventListener('input',()=>{if($('#saveKey').checked)store.set('nd_key',keyEl.value.trim());});
+const modelEl=$('#model');
+const savedModel=store.get('nd_model');
+if(savedModel){if([...modelEl.options].some(o=>o.value===savedModel))modelEl.value=savedModel;else{modelEl.value='custom';$('#customModel').hidden=false;$('#customModel').value=savedModel;}}
+modelEl.onchange=()=>{$('#customModel').hidden=modelEl.value!=='custom';saveModel();};
+$('#customModel').oninput=saveModel;
+function saveModel(){store.set('nd_model',getModel());}
+function getModel(){return modelEl.value==='custom'?($('#customModel').value.trim()||'gemini-2.5-flash'):modelEl.value;}
+
+function setVer(t){state.teacher=t;$('#vStudent').setAttribute('aria-pressed',!t);$('#vTeacher').setAttribute('aria-pressed',t);renderWs();}
+$('#vStudent').onclick=()=>setVer(false);
+$('#vTeacher').onclick=()=>setVer(true);
+$('#withWs').onchange=()=>{$('#wsSheet').hidden=!$('#withWs').checked;};
+$('#print').onclick=()=>window.print();
+
+function status(msg,err){const s=$('#status');s.textContent=msg;s.className='status'+(err?' err':'');}
+
+/* render */
+function gradeName(){return (GRADES.find(g=>g[0]===state.grade)||GRADES[2])[1];}
+function weekLabel(){const d=new Date();const wk=Math.ceil((d.getDate()+new Date(d.getFullYear(),d.getMonth(),1).getDay())/7);return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${wk}째 주`;}
+function render(){renderArticle();renderWs();}
+function renderArticle(){
+ const d=state.data;
+ $('#articleSheet').innerHTML=`
+  <div class="mast"><b>우리 반 주간 뉴스</b><span>${esc(gradeName())} · ${esc(weekLabel())}</span></div><div class="mast2"></div>
+  <h2 class="head" contenteditable="true">${esc(d.headline)}</h2>
+  <p class="sub" contenteditable="true">${esc(d.subhead)}</p>
+  <div class="body">${(d.paragraphs||[]).map(p=>`<p contenteditable="true">${esc(p)}</p>`).join('')}</div>
+  ${(d.vocab||[]).length?`<div class="vocab"><h4>낱말 풀이</h4><ul>${d.vocab.map(v=>`<li contenteditable="true"><b>${esc(v.word)}</b>: ${esc(v.meaning)}</li>`).join('')}</ul></div>`:''}
+  ${(d.sources||[]).length?`<div class="src">참고한 기사: ${d.sources.map(s=>`<a href="${esc(s.uri)}" target="_blank" rel="noopener">${esc(s.title||s.uri)}</a>`).join(' · ')}<br>이 기사는 여러 보도를 바탕으로 학생 눈높이에 맞게 다시 쓴 글이에요.</div>`:''}`;
+}
+function rows(list,n){
+ let h='';for(let i=0;i<n;i++){const it=(list||[])[i]||{};h+=`<tr><th>${i+1}</th><td>${state.teacher&&it.reason?`<span class="tip">${esc(it.reason)}</span>`:''}</td><td>${state.teacher&&it.evidence?`<span class="tip">${esc(it.evidence)}</span>`:''}</td></tr>`;}
+ return h;
+}
+function lines(n){return `<div class="lines">${'<div></div>'.repeat(n)}</div>`;}
+function renderWs(){
+ const d=state.data;if(!d)return;
+ const t=state.teacher;
+ $('#wsSheet').innerHTML=`
+  <div class="mast"><b>찬반 글쓰기 기록지</b><span>${t?'교사용 · 예시 답 포함':'학생용'}</span></div><div class="mast2"></div>
+  <div class="namebar">학년 반 번호 <span>&nbsp;</span> 이름 <span>&nbsp;</span> 날짜 <span>&nbsp;</span></div>
+  <div class="ws">
+   <h3>1단계 기사 정리하기</h3>
+   <div class="overflow"><table><tbody>
+    ${['누가','언제','어디서','무슨 일이','왜'].map(k=>`<tr><th style="width:90px">${k}</th><td></td></tr>`).join('')}
+   </tbody></table></div>
+   <p class="starter">오늘의 토론 주제</p>
+   <div class="topicbox" contenteditable="true">${esc(d.topic)}</div>
+   <h3>2단계 찬성 쪽 생각</h3>
+   <div class="overflow"><table class="tall"><thead><tr><th style="width:36px"></th><th>찬성하는 까닭</th><th>근거 (기사·숫자·경험)</th></tr></thead><tbody>${rows(d.pro,3)}</tbody></table></div>
+   <h3>3단계 반대 쪽 생각</h3>
+   <div class="overflow"><table class="tall"><thead><tr><th style="width:36px"></th><th>반대하는 까닭</th><th>근거 (기사·숫자·경험)</th></tr></thead><tbody>${rows(d.con,3)}</tbody></table></div>
+   <p class="starter">두 쪽이 모두 걱정하는 것은? ${t&&d.common?`<span class="tip">${esc(d.common)}</span>`:''}</p>${lines(1)}
+   <h3>4단계 나의 주장 글쓰기</h3>
+   <p style="margin:4px 0">나의 입장: ( ) 찬성 &nbsp; ( ) 반대</p>
+   <p class="starter">① 서론: 요즘 ( ) 문제가 이야기되고 있다. 나는 ~해야 한다고 생각한다.</p>${lines(2)}
+   <p class="starter">② 본론: 첫째, ~하기 때문이다. 둘째, ~하기 때문이다.</p>${lines(4)}
+   <p class="starter">③ 반대 의견: 물론 ~라고 생각하는 사람도 있다. 하지만 ~.</p>${lines(2)}
+   <p class="starter">④ 결론: 그러므로 나는 ~해야 한다고 생각한다.</p>${lines(2)}
+   <h3>스스로 점검하기</h3>
+   <div class="overflow"><table class="check"><thead><tr><th>점검 내용</th><th>잘했어요</th><th>보통</th><th>노력할래요</th></tr></thead><tbody>
+    ${['찬성과 반대를 모두 생각해 보았나요?','까닭마다 근거를 붙였나요?','서론-본론-결론 순서로 썼나요?','다른 생각을 존중하며 썼나요?'].map(q=>`<tr><td>${q}</td><td></td><td></td><td></td></tr>`).join('')}
+   </tbody></table></div>
+   ${t&&d.teacher_note?`<div class="teacher"><b>선생님 참고</b> · ${esc(d.teacher_note)}</div>`:''}
+  </div>`;
+}
+
+/* Gemini */
+function prompt(){
+ const g=gradeName();
+ const len={초3:'3~4문단, 문단마다 2~3문장, 아주 쉬운 낱말',초4:'4문단, 문단마다 2~3문장, 쉬운 낱말',초5:'4~5문단, 문단마다 2~4문장',초6:'5문단, 문단마다 3~4문장',중1:'5문단, 문단마다 3~5문장',중2:'5~6문단',중3:'5~6문단, 숫자와 근거를 조금 더 자세히'}[state.grade];
+ const cat=state.cat==='아무거나'?'분야는 자유롭게':`분야: ${state.cat}`;
+ const extra=$('#extra').value.trim();
+ const today=new Date();const ds=`${today.getFullYear()}년 ${today.getMonth()+1}월 ${today.getDate()}일`;
+ return `오늘은 ${ds}입니다. Google 검색으로 최근 2주 안의 한국 뉴스를 찾아, ${g} 학생이 찬반 토론을 할 수 있는 이슈 하나를 골라 주세요.
+${cat}${extra?`, 관련 주제: ${extra}`:''}.
+조건:
+- 찬성과 반대가 실제로 나뉘는 이슈일 것. 정당이나 정치인을 편드는 주제, 범죄·폭력·재난 피해 같은 무거운 주제는 피할 것.
+- 매번 다른 이슈를 고를 수 있게 여러 후보 중 하나를 무작위로 고를 것.
+- 기사 원문을 베끼지 말고 ${g} 눈높이로 새로 쓸 것. 길이: ${len}. 존댓말 '~해요'체.
+- 마지막 문단은 학생에게 생각을 묻는 한 문장으로 끝낼 것.
+- 날짜·숫자·기관 이름은 검색 결과와 맞을 때만 쓸 것.
+반드시 아래 JSON 하나만 출력하세요. 설명이나 코드블록 없이:
+{"headline":"기사 제목","subhead":"한 줄 요약","paragraphs":["문단",...],"vocab":[{"word":"낱말","meaning":"쉬운 뜻"}],"topic":"~해야 한다 꼴의 토론 주제","pro":[{"reason":"찬성 까닭","evidence":"근거"}],"con":[{"reason":"반대 까닭","evidence":"근거"}],"common":"두 쪽이 함께 걱정하는 것","teacher_note":"지도할 때 짚을 점 한두 문장"}
+vocab은 3개, pro와 con은 각각 3개.`;
+}
+function parseJson(text){
+ let t=text.replace(/```json|```/g,'');
+ const a=t.indexOf('{'),b=t.lastIndexOf('}');
+ if(a<0||b<a)throw new Error('parse');
+ return JSON.parse(t.slice(a,b+1));
+}
+async function generate(){
+ const key=keyEl.value.trim();
+ if(!key){status('먼저 Gemini API 키를 넣어 주세요.',true);keyEl.focus();return;}
+ const btn=$('#go');btn.disabled=true;btn.textContent='최근 뉴스 찾는 중…';
+ status('보통 15~40초 걸려요.');
+ try{
+  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`,{
+   method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+   body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt()}]}],tools:[{google_search:{}}],generationConfig:{temperature:1}})
+  });
+  const j=await res.json().catch(()=>({}));
+  if(!res.ok){
+   const m=j.error?.message||'';
+   if(res.status===400&&/API key/i.test(m))throw new Error('API 키가 올바르지 않아요. 키를 다시 확인해 주세요.');
+   if(res.status===403)throw new Error('이 키로는 사용할 수 없어요. AI Studio에서 키 권한을 확인해 주세요.');
+   if(res.status===404)throw new Error('모델 이름을 찾을 수 없어요. 다른 모델을 골라 주세요.');
+   if(res.status===429)throw new Error('사용량 한도에 걸렸어요. 1분쯤 뒤에 다시 시도하거나 다른 모델을 골라 주세요.');
+   throw new Error('오류가 났어요 ('+res.status+') '+m.slice(0,120));
+  }
+  const cand=j.candidates?.[0];
+  const text=(cand?.content?.parts||[]).map(p=>p.text||'').join('');
+  let data;
+  try{data=parseJson(text);}catch(e){throw new Error('기사를 읽지 못했어요. 한 번 더 눌러 주세요.');}
+  const chunks=cand?.groundingMetadata?.groundingChunks||[];
+  const seen=new Set();
+  data.sources=chunks.map(c=>c.web).filter(w=>w&&w.uri&&!seen.has(w.title)&&seen.add(w.title)).slice(0,5).map(w=>({title:w.title,uri:w.uri}));
+  if(!Array.isArray(data.paragraphs)||!data.headline)throw new Error('기사 형식이 맞지 않아요. 한 번 더 눌러 주세요.');
+  state.data=data;
+  $('#sampleNote').textContent='새 기사가 만들어졌어요. 글자를 눌러 고친 뒤 인쇄하세요.';
+  render();
+  status('완성! 내용을 확인한 뒤 인쇄하세요.');
+  $('#articleSheet').scrollIntoView({behavior:'smooth',block:'start'});
+ }catch(e){
+  status(e.message||'네트워크 오류가 났어요.',true);
+ }finally{btn.disabled=false;btn.textContent='다른 기사 뽑기';}
+}
+$('#go').onclick=generate;
+
+state.data=SAMPLE;
+render();
+}
+</script>
+</body>
+</html>
