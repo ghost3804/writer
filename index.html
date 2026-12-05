@@ -103,7 +103,9 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
 .pdfhold{position:fixed;left:-10000px;top:0}
 .pdfwrap{width:690px;background:#fff;color:var(--ink)}
 .pdfwrap .body p{text-align:left}
-.pdfwrap .lines div{height:29px}
+.pdfwrap .lines div{height:27px}
+.pdfwrap .think li{margin-top:8px}
+.pdfwrap .starter{margin:6px 0 0}
 .pdfwrap .ws td{height:36px}
 .pdfwrap .ws .tall td{height:50px}
 .pdfwrap .vocab td{height:32px}
@@ -113,12 +115,12 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
 .pdfwrap [contenteditable]{background:none}
 .pdfbtn{grid-column:1/-1;height:48px;border:0;border-radius:8px;background:var(--red);color:#fff;font-weight:700;cursor:pointer}
 .pdfbtn:disabled{background:#a3a6ad;cursor:progress}
-@page{size:A4;margin:0}
+@page{size:A4;margin:12mm}
 @media print{
  body{background:#fff}
  .top,.desk,.note{display:none!important}
  .wrap{display:block;padding:0;max-width:none}
- .sheet{box-shadow:none;max-width:none;padding:14mm;border-radius:0}
+ .sheet{box-shadow:none;max-width:none;padding:0;border-radius:0}
  .sheet+.sheet{break-before:page}
  [contenteditable]:hover{background:none}
  .ws h3{-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -196,9 +198,8 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
       <label class="chk"><input id="withWs" type="checkbox" checked> 기록지 함께 인쇄</label>
       <div class="actions" style="margin-top:12px">
         <button class="pdfbtn" id="pdf" type="button">PDF 파일로 저장</button>
-        <button class="ghost print" id="print" type="button">바로 인쇄</button>
       </div>
-      <p class="hint">PDF 파일에는 날짜나 문서 이름 같은 머리글이 들어가지 않아요. 기사 글자를 눌러 바로 고칠 수 있으니, 저장 전에 한 번 읽어 확인해 주세요.</p>
+      <p class="hint">A4 크기에 맞춘 PDF가 저장돼요. 저장된 PDF를 열어 인쇄하면 날짜나 문서 이름 같은 머리글 없이 그대로 나와요. 기사 글자를 눌러 바로 고칠 수 있으니, 저장 전에 한 번 읽어 확인해 주세요.</p>
     </section>
   </aside>
 
@@ -270,23 +271,23 @@ function setVer(t){state.teacher=t;$('#vStudent').setAttribute('aria-pressed',!t
 $('#vStudent').onclick=()=>setVer(false);
 $('#vTeacher').onclick=()=>setVer(true);
 $('#withWs').onchange=()=>{$('#wsSheet').hidden=!$('#withWs').checked;};
-$('#print').onclick=()=>window.print();
 $('#pdf').onclick=async()=>{
  const btn=$('#pdf');
  if(!window.html2pdf){status('PDF 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.',true);return;}
  btn.disabled=true;btn.textContent='PDF 만드는 중…';
+ const sx=window.scrollX,sy=window.scrollY;window.scrollTo(0,0);
  const sheets=[$('#articleSheet')];if($('#withWs').checked)sheets.push($('#wsSheet'));
  const hold=document.createElement('div');hold.className='pdfhold';document.body.appendChild(hold);
  const parts=sheets.map(s=>{const w=document.createElement('div');w.className='pdfwrap';const c=s.cloneNode(true);c.removeAttribute('id');c.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));w.appendChild(c);hold.appendChild(w);return w;});
  const head=(state.data?.headline||'활동지').replace(/[^\p{L}\p{N} ]/gu,'').trim().slice(0,24);
- const opt={margin:[12,12,12,12],filename:`찬반글쓰기 ${head}${state.teacher?' 교사용':''}.pdf`,image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css'],avoid:['.sec','.vocab','.teacher','.topicbox','.src']}};
+ const opt={margin:[12,12,12,12],filename:`찬반글쓰기 ${head}${state.teacher?' 교사용':''}.pdf`,image:{type:'jpeg',quality:0.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',scrollX:0,scrollY:0,x:0,y:0,windowWidth:690},jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},pagebreak:{mode:['css'],avoid:['.sec','.vocab','.teacher','.topicbox','.src']}};
  try{
   let w=html2pdf().set(opt).from(parts[0]).toPdf();
   for(let i=1;i<parts.length;i++){const el=parts[i];w=w.get('pdf').then(pdf=>{pdf.addPage();}).from(el).toContainer().toCanvas().toPdf();}
   await w.save();
   status('PDF 파일을 저장했어요. 다운로드 폴더를 확인해 주세요.');
- }catch(e){status('PDF를 만들지 못했어요. ‘바로 인쇄’를 써 주세요.',true);}
- finally{hold.remove();btn.disabled=false;btn.textContent='PDF 파일로 저장';}
+ }catch(e){status('PDF를 만들지 못했어요. 페이지를 새로 고친 뒤 다시 눌러 주세요.',true);}
+ finally{hold.remove();window.scrollTo(sx,sy);btn.disabled=false;btn.textContent='PDF 파일로 저장';}
 };
 
 function status(msg,err){const s=$('#status');s.textContent=msg;s.className='status'+(err?' err':'');}
@@ -341,21 +342,18 @@ function renderWs(){
    </tbody></table></div></div>
    <p class="starter">오늘의 토론 주제</p>
    <div class="topicbox" contenteditable="true">${esc(d.topic)}</div>
-   <div class="sec"><h3>2단계 찬성 쪽 생각</h3>
-   <div class="overflow"><table class="tall"><thead><tr><th style="width:36px"></th><th>찬성하는 까닭</th><th>근거 (기사·숫자·경험)</th></tr></thead><tbody>${rows(d.pro,3)}</tbody></table></div></div>
-   <div class="sec"><h3>3단계 반대 쪽 생각</h3>
-   <div class="overflow"><table class="tall"><thead><tr><th style="width:36px"></th><th>반대하는 까닭</th><th>근거 (기사·숫자·경험)</th></tr></thead><tbody>${rows(d.con,3)}</tbody></table></div></div>
-   <p class="starter">두 쪽이 모두 걱정하는 것은? ${t&&d.common?`<span class="tip">${esc(d.common)}</span>`:''}</p>${lines(1)}
-   <div class="sec"><h3>4단계 나의 주장 글쓰기</h3>
+   <div class="sec"><h3>2단계 나의 주장 글쓰기</h3>
    <p style="margin:4px 0">나의 입장: ( ) 찬성 &nbsp; ( ) 반대</p>
    <p class="starter">① 서론: 요즘 ( ) 문제가 이야기되고 있다. 나는 ~해야 한다고 생각한다.</p>${lines(3)}</div>
    <div class="sec"><p class="starter">② 본론: 첫째, ~하기 때문이다. 둘째, ~하기 때문이다.</p>${lines(6)}</div>
    <div class="sec"><p class="starter">③ 반대 의견: 물론 ~라고 생각하는 사람도 있다. 하지만 ~.</p>${lines(3)}</div>
    <div class="sec"><p class="starter">④ 결론: 그러므로 나는 ~해야 한다고 생각한다.</p>${lines(3)}</div>
-   <div class="sec"><h3>5단계 생각을 넓히는 질문</h3>
+   <div class="sec"><h3>3단계 생각을 넓히는 질문</h3>
    <p class="starter">기사 내용을 바탕으로 짐작하고 까닭을 들어 답해 보세요.</p></div>
    <div class="think"><ol>${thinkQs(d).map(q=>`<div class="sec"><li contenteditable="true">${esc(q)}</li>${lines(3)}</div>`).join('')}</ol></div>
-   ${t&&d.teacher_note?`<div class="teacher"><b>선생님 참고</b> · ${esc(d.teacher_note)}</div>`:''}
+   ${t?`<div class="teacher sec"><b>선생님 참고</b>${d.teacher_note?` · ${esc(d.teacher_note)}`:''}
+    ${(d.pro||[]).length?`<p style="margin:8px 0 2px"><b>찬성 예시</b></p><ul style="margin:0;padding-left:18px">${d.pro.map(x=>`<li>${esc(x.reason)} (${esc(x.evidence)})</li>`).join('')}</ul>`:''}
+    ${(d.con||[]).length?`<p style="margin:8px 0 2px"><b>반대 예시</b></p><ul style="margin:0;padding-left:18px">${d.con.map(x=>`<li>${esc(x.reason)} (${esc(x.evidence)})</li>`).join('')}</ul>`:''}</div>`:''}
   </div>`;
 }
 
