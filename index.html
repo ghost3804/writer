@@ -160,12 +160,12 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
     <section class="panel">
       <h2>2. 기사 준비</h2>
       <div class="seg" role="group" aria-label="기사 방식" style="margin-bottom:10px">
-        <button type="button" id="mFind" aria-pressed="true">AI가 뉴스 찾기</button>
-        <button type="button" id="mPaste" aria-pressed="false">기사 직접 넣기</button>
+        <button type="button" id="mPaste" aria-pressed="true">기사 직접 넣기</button>
+        <button type="button" id="mFind" aria-pressed="false">AI가 뉴스 찾기</button>
       </div>
       <label class="f">학년</label>
       <div class="grades" id="grades"></div>
-      <div id="findBox">
+      <div id="findBox" hidden>
         <label class="f" for="srcSel">찾을 곳</label>
         <select id="srcSel">
           <option value="all">여러 신문 전체</option>
@@ -176,7 +176,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
         <label class="f" for="extra">원하는 주제 (선택)</label>
         <input id="extra" type="text" placeholder="예: 급식, 반려동물, 우주">
       </div>
-      <div id="pasteBox" hidden>
+      <div id="pasteBox">
         <label class="f" for="pTitle">기사 제목</label>
         <input id="pTitle" type="text" placeholder="기사 제목을 붙여 넣으세요">
         <label class="f" for="pBody">기사 본문</label>
@@ -187,7 +187,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
         <input id="pUrl" type="text" placeholder="https://kids.donga.com/…">
         <p class="hint">붙여 넣은 기사는 고치지 않고 그대로 인쇄돼요. AI는 낱말 풀이와 찬반 예시만 만들어요. 기사 저작권은 신문사에 있으니 수업 안에서만 써 주세요.</p>
       </div>
-      <button class="go" id="go" type="button">기사 뽑기</button>
+      <button class="go" id="go" type="button">기록지 만들기</button>
       <p class="status" id="status" role="status"></p>
     </section>
 
@@ -207,7 +207,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
   </aside>
 
   <div class="stage">
-    <p class="note" id="sampleNote">아래는 예시 기사예요. 키를 넣고 ‘기사 뽑기’를 누르면 새 기사로 바뀌어요.</p>
+    <p class="note" id="sampleNote">아래는 예시 기사예요. 기사를 붙여 넣고 ‘기록지 만들기’를 누르면 새 기사로 바뀌어요.</p>
     <article class="sheet" id="articleSheet"></article>
     <article class="sheet" id="wsSheet"></article>
   </div>
@@ -267,7 +267,7 @@ $('#customModel').oninput=saveModel;
 function saveModel(){store.set('nd_model',getModel());}
 function getModel(){return modelEl.value==='custom'?($('#customModel').value.trim()||'gemini-2.5-flash'):modelEl.value;}
 
-let mode='find';
+let mode='paste';
 function setMode(m){mode=m;$('#mFind').setAttribute('aria-pressed',m==='find');$('#mPaste').setAttribute('aria-pressed',m==='paste');$('#findBox').hidden=m!=='find';$('#pasteBox').hidden=m!=='paste';$('#go').textContent=m==='find'?'기사 뽑기':'기록지 만들기';status('');}
 $('#mFind').onclick=()=>setMode('find');
 $('#mPaste').onclick=()=>setMode('paste');
