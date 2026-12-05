@@ -104,6 +104,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--blue);outl
 .pdfhold{position:fixed;left:-10000px;top:0}
 .pdfwrap{width:690px;background:#fff;color:var(--ink)}
 .pdfwrap .body p{text-align:left}
+.pdfwrap .sec{padding-top:8px}
 .pdfwrap .lines div{height:27px}
 .pdfwrap .think li{margin-top:8px}
 .pdfwrap .starter{margin:6px 0 0}
@@ -306,7 +307,7 @@ function render(){renderArticle();renderWs();}
 function renderArticle(){
  const d=state.data;
  $('#articleSheet').innerHTML=`
-  <div class="mast"><b>우리 반 주간 뉴스</b><span>${esc(gradeName())} · ${esc(weekLabel())}</span></div><div class="mast2"></div>
+  <div class="mast"><b>오늘의 뉴스 읽기</b><span>청어람국어더하기 · ${esc(weekLabel())}</span></div><div class="mast2"></div>
   <h2 class="head" contenteditable="true">${esc(d.headline)}</h2>
   ${d.subhead?`<p class="sub" contenteditable="true">${esc(d.subhead)}</p>`:''}
   <div class="body">${(d.paragraphs||[]).map(p=>`<p contenteditable="true">${esc(p)}</p>`).join('')}</div>
@@ -338,15 +339,15 @@ function renderWs(){
  const d=state.data;if(!d)return;
  const t=state.teacher;
  $('#wsSheet').innerHTML=`
-  <div class="mast"><b>찬반 글쓰기 기록지</b><span>${t?'교사용 · 예시 답 포함':'학생용'}</span></div><div class="mast2"></div>
-  <div class="namebar">학년 반 번호 <span>&nbsp;</span> 이름 <span>&nbsp;</span> 날짜 <span>&nbsp;</span></div>
+  <div class="mast"><b>이제 기사 속으로</b><span>${t?'교사용 · 예시 답 포함':'학생용'}</span></div><div class="mast2"></div>
+  <div class="namebar">이름 <span>&nbsp;</span> 날짜 <span>&nbsp;</span></div>
   <div class="ws">
    ${vocabBox(d)}
    <div class="sec"><h3>1단계 기사 정리하기</h3>
    <div class="overflow"><table><tbody>
     ${[['누가','who'],['언제','when'],['어디서','where'],['무슨 일이','what'],['왜','why']].map(([k,f])=>`<tr><th style="width:90px">${k}</th><td>${state.teacher&&d.summary?.[f]?`<span class="tip">${esc(d.summary[f])}</span>`:''}</td></tr>`).join('')}
    </tbody></table></div></div>
-   <p class="starter">오늘의 토론 주제</p>
+   <p class="starter">오늘의 글쓰기 주제</p>
    <div class="topicbox" contenteditable="true">${esc(d.topic)}</div>
    <div class="sec"><h3>2단계 나의 주장 글쓰기</h3>
    <p style="margin:4px 0">나의 입장: ${t&&d.essay?.side?`<span class="tip">${esc(d.essay.side)} 입장 예시</span>`:'( ) 찬성 &nbsp; ( ) 반대'}</p>
